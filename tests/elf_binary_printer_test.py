@@ -374,6 +374,35 @@ class ElfBinaryPrinterTests(BinaryPPrinterTest):
         self.assertIn("foo@@VERS_1", dynsym)
         self.assertRegex(symtab, r"\sfoo\n")
 
+    def test_multiple_versions_keep_symver(self):
+        """
+        When a name has several versions, .symver must select the default
+        one: the version script lists the name under every version.
+        """
+        ir, module, bi = self.build_basic_ir()
+        # The default version comes first, so it keeps the plain name.
+        new = gth.add_symbol(module, "foo", gth.add_code_block(bi, b"\xC3"))
+        old = gth.add_symbol(module, "foo", gth.add_code_block(bi, b"\xC3"))
+        gth.add_elf_symbol_info(module, old, 1, "FUNC")
+        gth.add_elf_symbol_info(module, new, 1, "FUNC")
+        module.aux_data["elfSymbolVersions"] = gtirb.AuxData(
+            type_name=(
+                "tuple<mapping<uint16_t,tuple<sequence<string>,uint16_t>>,"
+                "mapping<string,mapping<uint16_t,string>>,"
+                "mapping<UUID,tuple<uint16_t,bool>>>"
+            ),
+            data=(
+                {1: (["VERS_1"], 0), 2: (["VERS_2"], 0)},
+                {},
+                {old.uuid: (1, True), new.uuid: (2, False)},
+            ),
+        )
+
+        with self.binary_print(ir, "--shared") as result:
+            dynsym = self.readelf(result.path, "--dyn-syms", "-W").stdout
+        self.assertIn("foo@VERS_1", dynsym)
+        self.assertIn("foo@@VERS_2", dynsym)
+
     def test_base_version(self):
         """
         Make sure that base version is not printed out

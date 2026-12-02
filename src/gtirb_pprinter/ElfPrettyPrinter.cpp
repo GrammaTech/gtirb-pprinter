@@ -218,10 +218,8 @@ void ElfPrettyPrinter::printFooter(std::ostream& /* os */){};
 bool ElfPrettyPrinter::isVersionAssignedByVersionScript(
     const gtirb::Symbol& Sym, const std::string& Name,
     const aux_data::ElfSymbolInfo& SymbolInfo) const {
-  // The version script lists non-LOCAL symbols under their default version,
-  // so .symver is only needed for hidden versions and disambiguated names.
-  // LOCAL symbols are not in the version script; disambiguated names
-  // differ from the name the version script uses.
+  // The version script lists only non-LOCAL symbols, under their original
+  // (not disambiguated) names.
   if (SymbolInfo.Binding == "LOCAL" || Name != Sym.getName()) {
     return false;
   }
@@ -233,9 +231,20 @@ bool ElfPrettyPrinter::isVersionAssignedByVersionScript(
   if (!Internal || aux_data::isBaseVersion(Internal->Flags)) {
     return false;
   }
-  // Return true if the version is the default one (@@), not hidden (@)
+  // Only default versions (@@) can be assigned by the version script.
   const std::string& Suffix = Internal->VersionSuffix;
-  return Suffix.size() > 2 && Suffix.compare(0, 2, "@@") == 0;
+  if (Suffix.size() <= 2 || Suffix.compare(0, 2, "@@") != 0) {
+    return false;
+  }
+  // If other versions of the name exist (e.g., memcpy@GLIBC_2.2.5 and
+  // memcpy@@GLIBC_2.14), the version script lists the name under each of
+  // them, so .symver is needed to select the right one.
+  for (const auto& Other : Sym.getModule()->findSymbols(Sym.getName())) {
+    if (&Other != &Sym && aux_data::getSymbolVersionString(Other)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 void ElfPrettyPrinter::printSymbolHeader(std::ostream& os,
