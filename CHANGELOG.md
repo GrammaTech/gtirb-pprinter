@@ -13,6 +13,9 @@
     longer gain one.
   * Skip `__ehdr_start` and `_DYNAMIC` when generating the dummy-so, to avoid
     incorrect symbols being linked.
+  * Do not print `.symver Name,Name@@@VER` for defined symbols whose default
+    version is assigned by the generated linker version script. The directive
+    was redundant and renamed the symbol in `.symtab` to `Name@@VER`.
 
 # 2.2.5
 

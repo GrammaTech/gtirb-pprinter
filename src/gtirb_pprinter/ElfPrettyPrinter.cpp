@@ -269,6 +269,9 @@ void ElfPrettyPrinter::printSymbolHeader(std::ostream& os,
       if (policy.IgnoreSymbolVersions) {
         LOG_WARNING << "Ignored symbol version for " << Name << *Version
                     << "\n";
+      } else if (isVersionAssignedByVersionScript(sym, Name, *SymbolInfo)) {
+        // Versioned by the version script; .symver would rename the
+        // symbol in .symtab to Name@@VER.
       } else {
         os << elfSyntax.symVer() << ' ' << Name << "," << sym.getName();
         // If there is no disambiguation we rename the symbol rather
