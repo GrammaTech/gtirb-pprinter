@@ -330,8 +330,11 @@ class ElfBinaryPrinterTests(BinaryPPrinterTest):
 
         vs = run_asm_pprinter_with_version_script(ir)
 
-        # Version LIBA_1 should not include the external symbol baz
-        pattern1 = r"LIBA_1.0\s+{\s+global:\s+foo;\s+};"
+        # Version LIBA_1 should not include the external symbol baz.
+        # Disambiguated names are kept local.
+        pattern1 = (
+            r"LIBA_1.0\s+{\s+global:\s+foo;\s+local:\s+\*_disambig_\*;\s+};"
+        )
         self.assertRegexMatch(vs, pattern1)
         self.assertTrue("baz" not in vs)
 
@@ -402,6 +405,8 @@ class ElfBinaryPrinterTests(BinaryPPrinterTest):
             dynsym = self.readelf(result.path, "--dyn-syms", "-W").stdout
         self.assertIn("foo@VERS_1", dynsym)
         self.assertIn("foo@@VERS_2", dynsym)
+        # The disambiguated name used for foo@VERS_1 is not exported.
+        self.assertNotIn("disambig", dynsym)
 
     def test_base_version(self):
         """

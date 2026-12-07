@@ -58,6 +58,7 @@ bool printVersionScript(const gtirb::Context& Context,
     }
   }
 
+  bool FirstNode = true;
   for (auto& [VerId, VerDef] : SymVerDefs) {
     auto& VerNames = std::get<0>(VerDef);
     uint16_t VerDefFlags = std::get<1>(VerDef);
@@ -79,6 +80,13 @@ bool printVersionScript(const gtirb::Context& Context,
     }
     for (const gtirb::Symbol* Sym : GlobalSymbols) {
       VersionScript << "    " << Sym->getName() << ";\n";
+    }
+    if (FirstNode) {
+      // Hide the labels that the pretty-printer renames to *_disambig_*
+      // to attach extra versions with .symver; only the versioned aliases
+      // should be exported.
+      VersionScript << "  local:\n    *_disambig_*;\n";
+      FirstNode = false;
     }
     VersionScript << "}";
 
