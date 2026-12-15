@@ -13,6 +13,10 @@
     longer gain one.
   * Skip `__ehdr_start` and `_DYNAMIC` when generating the dummy-so, to avoid
     incorrect symbols being linked.
+  * MASM: fix printing of `FCOMIP`, which was printed with Capstone's invalid
+    `fcompi` mnemonic. `FCOMI`, `FCOMIP`, `FUCOMI` and `FUCOMIP` are now
+    printed with explicit `st(0),st(i)` operands for any `st(i)`, not only
+    `st(1)` for `FUCOMIP`. `FUCOMI` is no longer printed as `FUCOMIP`.
 
 # 2.2.5
 

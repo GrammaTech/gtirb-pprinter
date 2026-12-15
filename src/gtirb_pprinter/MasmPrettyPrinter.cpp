@@ -21,6 +21,8 @@
 #include "StringUtils.hpp"
 #include "regex"
 #include <boost/algorithm/string/replace.hpp>
+#include <cstring>
+#include <unordered_map>
 #include <unordered_set>
 
 namespace gtirb_pprint {
@@ -488,19 +490,43 @@ void MasmPrettyPrinter::fixupInstruction(const gtirb::CodeBlock& block,
     }
   }
 
-  //  FUCOMPI has an implicit first operand and a different mnemonic.
-  //   e.g. fucompi ST(1)  should be  fucomip ST(0),ST(1)
-  if (inst.id == X86_INS_FUCOMPI || inst.id == X86_INS_FUCOMI)
-    if (Detail.op_count == 1) {
-      cs_x86_op& Op = Detail.operands[0];
-      if (Op.type == X86_OP_REG && Op.reg == X86_REG_ST1) {
-        Detail.operands[1] = Detail.operands[0];
-        Detail.operands[0].reg = X86_REG_ST0;
-        Detail.op_count = 2;
-        inst.mnemonic[5] = 'i';
-        inst.mnemonic[6] = 'p';
-      }
+  // FCOMI/FCOMIP/FUCOMI/FUCOMIP: Capstone spells the popping forms
+  // "fcompi"/"fucompi" (its enum names are X86_INS_FCOMPI/X86_INS_FUCOMPI),
+  // which MASM/UASM reject; the real mnemonics are FCOMIP/FUCOMIP.
+  // Capstone also prints only the explicit ST(i) operand, while MASM requires
+  // the two-operand form:
+  //   fcompi  st(2)  ->  fcomip  st(0),st(2)
+  //   fucompi st(1)  ->  fucomip st(0),st(1)
+  //   fcomi   st(1)  ->  fcomi   st(0),st(1)  (mnemonic unchanged, no pop)
+  switch (inst.id) {
+  case X86_INS_FCOMPI:
+  case X86_INS_FUCOMPI:
+  case X86_INS_FCOMI:
+  case X86_INS_FUCOMI: {
+    static const std::unordered_map<std::string, std::string> FcomiAliases{
+        {"fcompi", "fcomip"}, {"fucompi", "fucomip"}};
+    auto Alias = FcomiAliases.find(ascii_str_tolower(inst.mnemonic));
+    if (Alias != FcomiAliases.end()) {
+      strcpy(inst.mnemonic, Alias->second.c_str());
     }
+
+    if (Detail.op_count == 0) {
+      // Bare form: the implicit operands are ST(0),ST(1).
+      Detail.operands[0].type = X86_OP_REG;
+      Detail.operands[0].reg = X86_REG_ST0;
+      Detail.operands[0].size = 10;
+      Detail.operands[1] = Detail.operands[0];
+      Detail.operands[1].reg = X86_REG_ST1;
+      Detail.op_count = 2;
+    } else if (Detail.op_count == 1 && Detail.operands[0].type == X86_OP_REG) {
+      // Short form "st(i)": prepend the implicit ST(0).
+      Detail.operands[1] = Detail.operands[0];
+      Detail.operands[0].reg = X86_REG_ST0;
+      Detail.op_count = 2;
+    }
+    break;
+  }
+  }
 
   // Omit implicit operands for scan string instructions.
   switch (inst.id) {

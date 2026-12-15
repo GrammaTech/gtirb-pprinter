@@ -458,6 +458,28 @@ class WindowsBinaryPrinterTests_NoMock(BinaryPPrinterTest):
         unexpected_insts.append("fdivp ST(0),ST(1)")
         unexpected_insts.append("fdivrp ST(0),ST(1)")
 
+        # db f1: fcomi ST(0),ST(1): capstone provides one operand: ST(1);
+        #        The first operand ST(0) is implicit.
+        # df f2: fcomip ST(0),ST(2): capstone provides one operand: ST(2),
+        #        and prints the mnemonic as "fcompi";
+        #        The first operand ST(0) is implicit.
+        # db e9: fucomi ST(0),ST(1): capstone provides one operand: ST(1);
+        #        The first operand ST(0) is implicit. Must not pop.
+        # df e9: fucomip ST(0),ST(1): capstone provides one operand: ST(1),
+        #        and prints the mnemonic as "fucompi";
+        #        The first operand ST(0) is implicit.
+        # df ea: fucomip ST(0),ST(2): same as above, with ST(2).
+        code += b"\xDB\xF1\xDF\xF2\xDB\xE9\xDF\xE9\xDF\xEA"
+
+        expected_insts.append("fcomi ST(0),ST(1)")
+        expected_insts.append("fcomip ST(0),ST(2)")
+        expected_insts.append("fucomi ST(0),ST(1)")
+        expected_insts.append("fucomip ST(0),ST(1)")
+        expected_insts.append("fucomip ST(0),ST(2)")
+        unexpected_insts.append("fcompi ST(2)")
+        unexpected_insts.append("fucompi ST(1)")
+        unexpected_insts.append("fucompi ST(2)")
+
         add_code_block(bi, code)
         asm = run_asm_pprinter(ir)
 
