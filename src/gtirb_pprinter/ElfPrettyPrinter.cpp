@@ -215,6 +215,38 @@ void ElfPrettyPrinter::printByte(std::ostream& os, std::byte byte) {
 
 void ElfPrettyPrinter::printFooter(std::ostream& /* os */){};
 
+bool ElfPrettyPrinter::isVersionAssignedByVersionScript(
+    const gtirb::Symbol& Sym, const std::string& Name,
+    const aux_data::ElfSymbolInfo& SymbolInfo) const {
+  // The version script lists only non-LOCAL symbols, under their original
+  // (not disambiguated) names.
+  if (SymbolInfo.Binding == "LOCAL" || Name != Sym.getName()) {
+    return false;
+  }
+  // Only versions defined by this module are in the version script.
+  // The base version is skipped by the version script.
+  auto VersionInfo = aux_data::getSymbolVersionInfo(Sym);
+  const auto* Internal =
+      std::get_if<aux_data::InternalSymbolVersion>(&VersionInfo);
+  if (!Internal || aux_data::isBaseVersion(Internal->Flags)) {
+    return false;
+  }
+  // Only default versions (@@) can be assigned by the version script.
+  const std::string& Suffix = Internal->VersionSuffix;
+  if (Suffix.size() <= 2 || Suffix.compare(0, 2, "@@") != 0) {
+    return false;
+  }
+  // If other versions of the name exist (e.g., memcpy@GLIBC_2.2.5 and
+  // memcpy@@GLIBC_2.14), the version script lists the name under each of
+  // them, so .symver is needed to select the right one.
+  for (const auto& Other : Sym.getModule()->findSymbols(Sym.getName())) {
+    if (&Other != &Sym && aux_data::getSymbolVersionString(Other)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 void ElfPrettyPrinter::printSymbolHeader(std::ostream& os,
                                          const gtirb::Symbol& sym) {
   if (auto SymbolInfo = aux_data::getElfSymbolInfo(sym)) {
@@ -237,6 +269,9 @@ void ElfPrettyPrinter::printSymbolHeader(std::ostream& os,
       if (policy.IgnoreSymbolVersions) {
         LOG_WARNING << "Ignored symbol version for " << Name << *Version
                     << "\n";
+      } else if (isVersionAssignedByVersionScript(sym, Name, *SymbolInfo)) {
+        // Versioned by the version script; .symver would rename the
+        // symbol in .symtab to Name@@VER.
       } else {
         os << elfSyntax.symVer() << ' ' << Name << "," << sym.getName();
         // If there is no disambiguation we rename the symbol rather
