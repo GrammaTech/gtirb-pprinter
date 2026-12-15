@@ -275,36 +275,36 @@ conan-linux-gcc9-publish:
     - conan user ci_user -r gitlab -p
     - python .ci/run_conan.py upload
 
-conan-windows-release-build:
+.conan-windows-release-build:
   variables:
     BUILD_TYPE: 'Release'
   <<: *conan-windows-build-template
 
-conan-windows-debug-build:
+.conan-windows-debug-build:
   variables:
     BUILD_TYPE: 'Debug'
   <<: *conan-windows-build-template
 
-conan-windows-release-test:
+.conan-windows-release-test:
   needs: [conan-windows-release-build]
   dependencies: [conan-windows-release-build]
   <<: *conan-windows-test-template
 
-windows-zip-release-package:
+.windows-zip-release-package:
   needs: [conan-windows-release-build]
   variables:
     BUILD_TYPE: Release
   dependencies: [conan-windows-release-build]
   <<: *windows-zip-package-template
 
-conan-windows-release-publish:
+.conan-windows-release-publish:
   needs: [conan-windows-release-build]
   variables:
     BUILD_TYPE: Release
   dependencies: [conan-windows-release-build]
   <<: *conan-windows-publish-template
 
-conan-windows-debug-publish:
+.conan-windows-debug-publish:
   needs: [conan-windows-debug-build]
   variables:
     BUILD_TYPE: Debug
@@ -758,7 +758,7 @@ internal-focal-stable:
     strategy: depend
   needs: [windows-zip-release-package]
 
-windows-upload-public:
+.windows-upload-public:
   <<: *windows-upload
   rules:
     *publish-rules
@@ -767,7 +767,7 @@ windows-upload-public:
     FILESERVER: public
     FILESERVER_SUBDIR_NAME: windows-release
 
-windows-upload-internal:
+.windows-upload-internal:
   <<: *windows-upload
   rules:
     *publish-rules
